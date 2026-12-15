@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
+chmod 0700 "$HOME" "$XDG_RUNTIME_DIR"
+cd "$HOME"
+export DISPLAY=:1 XAUTHORITY="$XDG_RUNTIME_DIR/Xauthority"
+rm -f "$XDG_RUNTIME_DIR/cua-session" "$XAUTHORITY"
+
+# The persisted profile can outlive the socket of a previous container.
+profile="$HOME/.personal-chrome"
+if [[ -L "$profile/SingletonSocket" && ! -S "$profile/SingletonSocket" ]]; then
+    rm -f "$profile/SingletonLock" "$profile/SingletonCookie" "$profile/SingletonSocket"
+fi
+
+wait_for() {
+    for _ in {1..40}; do
+        if "$@" >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 0.25
+    done
+    echo "desktop-session: timed out waiting for $* on $DISPLAY" >&2
+    return 1
+}
+
+# Local X clients need the cookie. Only loopback can reach passwordless VNC.
+cookie=$(mcookie)
+: > "$XAUTHORITY"
+xauth add "$DISPLAY" MIT-MAGIC-COOKIE-1 "$cookie"
+Xtigervnc "$DISPLAY" -geometry 1600x1000 -depth 24 -noreset -nolisten tcp -auth "$XAUTHORITY" \
+    -localhost -rfbport 5900 -SecurityTypes None -AlwaysShared -AcceptSetDesktopSize=0 &
+wait_for xdpyinfo
+dbus-update-activation-environment DISPLAY XAUTHORITY XDG_RUNTIME_DIR
+openbox --config-file /etc/agent-desktop/openbox.xml &
+wait_for wmctrl -m
+xsetroot -solid '#1e1e2e'
+messaging-apps
+tint2 -c /etc/agent-desktop/tint2rc &
+websockify --web=/usr/share/novnc/ 127.0.0.1:6080 127.0.0.1:5900 &
+printf '%s\n' "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/cua-session"
+
+(
+    while true; do
+        google-chrome --ozone-platform=x11 --disable-setuid-sandbox --password-store=basic \
+            --user-data-dir="$profile" --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
+            --no-first-run --no-default-browser-check about:blank || true
+        sleep 5
+    done
+) &
+
+# Run an optional command in the same X11 and D-Bus session.
+if (( $# )); then
+    "$@" <&0 &
+fi
+wait -n

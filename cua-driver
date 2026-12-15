@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+driver=/opt/cua-driver/cua-driver
+control="$(dirname -- "$0")/desktop-control"
+export CUA_DRIVER_RS_TELEMETRY_ENABLED=false
+unset CUA_DRIVER_RS_ENABLE_WAYLAND WAYLAND_DISPLAY
+
+for arg in "$@"; do
+    case "$arg" in
+        -V|--version|-h|--help) exec "$driver" "$@" ;;
+    esac
+done
+
+# Match the driver's global options before classifying the first positional.
+args=("$@")
+while (( $# )); do
+    case "$1" in
+        --cursor-theme|--cursor-reduced-motion|--glide-ms|--dwell-ms|--idle-hide-ms|--socket|--grant|--host-bundle-id|--screenshot-out-file)
+            shift 2 ;;
+        -*) shift ;;
+        *) break ;;
+    esac
+done
+command=${1:-mcp}
+set -- "${args[@]}"
+
+# CuaDriver defaults to stdio MCP. Keep metadata commands display-independent.
+case "$command" in
+    list-tools|describe|manifest|dump-docs|mcp-config|status|sessions|config|telemetry|skills|perception|check-update|channel|connect|stop|revoke|extension|update|autostart)
+        exec "$driver" "$@" ;;
+    mcp)
+        exec "$control" mcp "$driver" "$@" ;;
+    *)
+        exec "$control" run "$driver" "$@" ;;
+esac

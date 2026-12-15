@@ -1,0 +1,15 @@
+**
+!alacritty.toml
+!openbox.xml
+!tint2rc
+!chrome-policy.json
+!messaging-apps
+!devtools-mcp
+!cua-driver
+!desktop-ui
+!desktop-session
+!skills/
+skills/*
+!skills/chrome-devtools/
+skills/chrome-devtools/*
+!skills/chrome-devtools/SKILL.md

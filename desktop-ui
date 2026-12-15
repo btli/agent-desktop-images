@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# One exclusive lock per command, including any window lookup.
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'USAGE'
+Usage: desktop-ui <command> [args...]
+
+  windows                        List X11 windows, classes and titles
+  focus <window-id>              Activate an X11 window by ID
+  chrome-wid                     Print the first visible Chrome window ID
+  chrome-geometry                Print that window's geometry
+  xdo | chrome-xdo <args...>     Run xdotool on the shared X11 display
+  screenshot [--full|--chrome] <path>
+                                 Capture the desktop (default) or Chrome window
+USAGE
+    exit 2
+}
+
+run() {
+    exec "$(dirname -- "$0")/desktop-control" run "$@"
+}
+
+cmd="${1:-}"
+[[ $# -gt 0 ]] || usage
+shift
+case "$cmd" in
+    windows) run wmctrl -lx ;;
+    focus)
+        [[ $# -eq 1 ]] || usage
+        run wmctrl -ia "$1" ;;
+    xdo|chrome-xdo)
+        [[ $# -ge 1 ]] || usage
+        run xdotool "$@" ;;
+    chrome-wid) run xdotool search --onlyvisible --limit 1 --class chrome ;;
+    chrome-geometry)
+        run xdotool search --onlyvisible --limit 1 --class chrome getwindowgeometry --shell ;;
+    screenshot)
+        mode=--full
+        case "${1:-}" in
+            --full|--chrome) mode=$1; shift ;;
+        esac
+        [[ $# -eq 1 ]] || usage
+        run bash -euc '
+            wid=root
+            if [[ $1 == --chrome ]]; then
+                wid=$(xdotool search --onlyvisible --limit 1 --class chrome)
+                [[ -n "$wid" ]]
+            fi
+            mkdir -p -- "$(dirname -- "$2")"
+            import -window "$wid" "$2"
+            echo "$2"
+        ' desktop-ui "$mode" "$1" ;;
+    *) usage ;;
+esac

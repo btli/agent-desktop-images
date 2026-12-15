@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <desktops><number>1</number></desktops>
+  <keyboard>
+    <keybind key="A-S-F12">
+      <action name="Execute"><command>/usr/local/bin/desktop-control toggle</command></action>
+    </keybind>
+    <keybind key="A-d">
+      <action name="Execute"><command>rofi -show drun</command></action>
+    </keybind>
+    <keybind key="A-t">
+      <action name="Execute"><command>alacritty --config-file /etc/agent-desktop/alacritty.toml</command></action>
+    </keybind>
+    <keybind key="A-e">
+      <action name="Execute"><command>thunar</command></action>
+    </keybind>
+    <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+    <keybind key="A-S-Tab A-o">
+      <action name="Execute"><command>rofi -show window</command></action>
+    </keybind>
+    <keybind key="A-q A-F4"><action name="Close"/></keybind>
+    <keybind key="A-f"><action name="ToggleMaximize"/></keybind>
+    <keybind key="A-S-f"><action name="ToggleFullscreen"/></keybind>
+  </keyboard>
+</openbox_config>

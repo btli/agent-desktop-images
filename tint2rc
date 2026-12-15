@@ -1,0 +1,31 @@
+# Panel and focused task
+rounded = 0
+background_color = #1e1e2e 100
+rounded = 6
+background_color = #45475a 100
+
+panel_items = PTC
+panel_position = top center horizontal
+panel_size = 100% 34
+panel_padding = 8 3 8
+panel_background_id = 1
+
+button = new
+button_text = Apps
+button_font = Sans Bold 10
+button_font_color = #cba6f7 100
+button_padding = 8 0 0
+button_lclick_command = rofi -show drun
+
+taskbar_mode = single_desktop
+task_active_background_id = 2
+task_font = Sans 10
+task_font_color = #cdd6f4 100
+task_active_font_color = #ffffff 100
+task_padding = 6 3 6
+mouse_left = toggle_iconify
+
+time1_format = %a %H:%M
+time1_font = Sans 10
+clock_font_color = #89b4fa 100
+clock_padding = 8 0

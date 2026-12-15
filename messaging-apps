@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Write launcher entries (Alt+D) for the messaging apps. Each opens as its own
+# Chrome app window on the shared desktop profile, so a login survives
+# restarts. Run at every session start; entries are regenerated, logins are not
+# touched.
+set -euo pipefail
+app_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$app_dir"
+
+chrome_app() {
+    local id=$1 name=$2 url=$3
+    printf '%s\n' '[Desktop Entry]' 'Type=Application' "Name=$name" \
+        "Exec=/usr/bin/google-chrome --disable-setuid-sandbox --password-store=basic --ozone-platform=x11 --user-data-dir=\"$HOME/.personal-chrome\" --app=\"$url\"" \
+        'Icon=google-chrome' 'Terminal=false' 'Categories=Network;InstantMessaging;' > "$app_dir/agent-$id.desktop"
+}
+
+while IFS=$'\t' read -r id name url; do
+    chrome_app "$id" "$name" "$url"
+done < <(jq -r 'to_entries[] | [.key, .value[]] | @tsv' /etc/agent-desktop/messaging.json)

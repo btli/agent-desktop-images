@@ -1,0 +1,24 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out pinned controller
+        run: |
+          revision=$(cat controls.rev)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          git init -q "$RUNNER_TEMP/controls"
+          git -C "$RUNNER_TEMP/controls" fetch --depth=1 https://github.com/btli/agent-desktop-control.git "$revision"
+          git -C "$RUNNER_TEMP/controls" checkout -q --detach FETCH_HEAD
+      - name: Exercise launchers with stub commands
+        run: |
+          cargo build --locked --manifest-path "$RUNNER_TEMP/controls/Cargo.toml"
+          DESKTOP_CONTROL_BIN="$RUNNER_TEMP/controls/target/debug/desktop-control" python3 -m unittest discover
+      - name: Build image without publishing or starting a browser
+        run: docker buildx build --build-context "controls=$RUNNER_TEMP/controls" --load -t agent-desktop .

@@ -3,12 +3,16 @@ set -euo pipefail
 
 driver=/opt/cua-driver/cua-driver
 control="$(dirname -- "$0")/desktop-control"
+runtime="${DESKTOP_RUNTIME_DIR:-/tmp/desktop-runtime}"
+socket="${runtime}/cua-driver.sock"
 export CUA_DRIVER_RS_TELEMETRY_ENABLED=false
 unset CUA_DRIVER_RS_ENABLE_WAYLAND WAYLAND_DISPLAY
 
+has_socket_or_direct=false
 for arg in "$@"; do
     case "$arg" in
         -V|--version|-h|--help) exec "$driver" "$@" ;;
+        --socket|--socket=*|--direct) has_socket_or_direct=true ;;
     esac
 done
 
@@ -25,12 +29,22 @@ done
 command=${1:-mcp}
 set -- "${args[@]}"
 
+extra=()
+if [[ "$has_socket_or_direct" == false && -S "$socket" ]]; then
+    extra=(--socket "$socket")
+fi
+
 # CuaDriver defaults to stdio MCP. Keep metadata commands display-independent.
 case "$command" in
-    list-tools|describe|manifest|dump-docs|mcp-config|status|sessions|config|telemetry|skills|perception|check-update|channel|connect|stop|revoke|extension|update|autostart)
+    list-tools|describe|manifest|dump-docs|mcp-config|config|telemetry|skills|perception|check-update|channel|connect|revoke|extension|update|autostart)
         exec "$driver" "$@" ;;
+    status|sessions|stop)
+        exec "$driver" "$@" "${extra[@]}" ;;
     mcp)
-        exec "$control" mcp "$driver" "$@" ;;
+        if (( $# == 0 )); then
+            exec "$control" mcp "$driver" mcp "${extra[@]}"
+        fi
+        exec "$control" mcp "$driver" "$@" "${extra[@]}" ;;
     *)
-        exec "$control" run "$driver" "$@" ;;
+        exec "$control" run "$driver" "${extra[@]}" "$@" ;;
 esac

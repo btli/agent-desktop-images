@@ -36,6 +36,7 @@ xsetroot() { :; }
 messaging-apps() { echo ready > "$HOME/apps"; }
 tint2() { :; }
 websockify() { echo "$@" > "$HOME/bridge"; }
+cua-driver-bin() { echo "$@" > "$HOME/cua-daemon"; }
 google-chrome() { echo "$@" > "$HOME/chrome"; }
 sleep() { [[ "$1" == 0.25 ]] || exit 0; }
 bootstrap() {
@@ -51,6 +52,7 @@ wait() { builtin wait; }
                 "PATH": str(self.root),
                 "XDG_RUNTIME_DIR": str(self.runtime),
                 "DBUS_SESSION_BUS_ADDRESS": BUS,
+                "CUA_DRIVER_BIN": "cua-driver-bin",
                 "FAIL": fail,
             },
             capture_output=True,
@@ -71,7 +73,7 @@ wait() { builtin wait; }
         for option, value in {
             "-auth": str(auth),
             "-nolisten": "tcp",
-            "-geometry": "1600x1000",
+            "-geometry": "2560x1440",
             "-rfbport": "5900",
             "-SecurityTypes": "None",
         }.items():
@@ -85,6 +87,16 @@ wait() { builtin wait; }
             "--config-file /etc/agent-desktop/openbox.xml",
         )
         self.assertEqual((self.root / "apps").read_text(), "ready\n")
+        self.assertEqual(
+            (self.root / "cua-daemon").read_text().split(),
+            [
+                "serve",
+                "--socket",
+                str(self.runtime / "cua-driver.sock"),
+                "--pid-file",
+                str(self.runtime / "cua-driver.pid"),
+            ],
+        )
         chrome = (self.root / "chrome").read_text().split()
         self.assertIn(f"--user-data-dir={self.root}/.personal-chrome", chrome)
         self.assertIn("--remote-debugging-address=127.0.0.1", chrome)

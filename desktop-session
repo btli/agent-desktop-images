@@ -6,7 +6,8 @@ mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
 chmod 0700 "$HOME" "$XDG_RUNTIME_DIR"
 cd "$HOME"
 export DISPLAY=:1 XAUTHORITY="$XDG_RUNTIME_DIR/Xauthority"
-rm -f "$XDG_RUNTIME_DIR/cua-session" "$XAUTHORITY"
+rm -f "$XDG_RUNTIME_DIR/cua-session" "$XAUTHORITY" \
+    "$XDG_RUNTIME_DIR/cua-driver.sock" "$XDG_RUNTIME_DIR/cua-driver.pid"
 
 # The persisted profile can outlive the socket of a previous container.
 profile="$HOME/.personal-chrome"
@@ -29,7 +30,7 @@ wait_for() {
 cookie=$(mcookie)
 : > "$XAUTHORITY"
 xauth add "$DISPLAY" MIT-MAGIC-COOKIE-1 "$cookie"
-Xtigervnc "$DISPLAY" -geometry 1600x1000 -depth 24 -noreset -nolisten tcp -auth "$XAUTHORITY" \
+Xtigervnc "$DISPLAY" -geometry 2560x1440 -depth 24 -noreset -nolisten tcp -auth "$XAUTHORITY" \
     -localhost -rfbport 5900 -SecurityTypes None -AlwaysShared -AcceptSetDesktopSize=0 &
 wait_for xdpyinfo
 dbus-update-activation-environment DISPLAY XAUTHORITY XDG_RUNTIME_DIR
@@ -40,6 +41,20 @@ messaging-apps
 tint2 -c /etc/agent-desktop/tint2rc &
 websockify --web=/usr/share/novnc/ 127.0.0.1:6080 127.0.0.1:5900 &
 printf '%s\n' "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/cua-session"
+
+# Run one shared CuaDriver daemon so concurrent MCP clients share DesktopLane,
+# PidLane, and isolated per-connection sessions over Unix socket.
+cua_driver_bin="${CUA_DRIVER_BIN:-/opt/cua-driver/cua-driver}"
+(
+    while true; do
+        rm -f "$XDG_RUNTIME_DIR/cua-driver.sock"
+        CUA_DRIVER_RS_TELEMETRY_ENABLED=false \
+            "$cua_driver_bin" serve \
+            --socket "$XDG_RUNTIME_DIR/cua-driver.sock" \
+            --pid-file "$XDG_RUNTIME_DIR/cua-driver.pid" || true
+        sleep 2
+    done
+) &
 
 (
     while true; do

@@ -1,11 +1,13 @@
 # Agent Desktop Images
 
 Run one signed-in Chrome profile on a lightweight Linux desktop. Multiple
-trusted agents can use background tabs at the same time. A visible window
-can be inspected over noVNC, and CuaDriver can take exclusive control of the
-desktop when browser automation cannot handle a dialog.
+trusted agents can use background Chrome tabs and separate native windows
+(including foreground X11 input via CuaDriver) concurrently. A visible desktop
+can be inspected over noVNC, and `desktop_acquire` remains available as an
+opt-in exception when a workflow genuinely needs exclusive desktop control.
 
-The container runs Chrome, Openbox, TigerVNC, noVNC and two MCP launchers.
+The container runs Chrome, Openbox, TigerVNC (`2560x1440`), noVNC, a shared
+`cua-driver serve` daemon, and two MCP launchers.
 [Agent Desktop Control](https://github.com/btli/agent-desktop-control) supplies
 the Rust coordinator. The image runs without an Omnigent server. You can
 register the tools in Omnigent or another MCP client.
@@ -74,15 +76,18 @@ host, register these MCP commands with your agent.
 ```
 
 For an Omnigent runner inside the container, register `/usr/local/bin/devtools-mcp`
-and `/usr/local/bin/cua-driver mcp` directly with its harness. The optional
-container command runs in the X11 session. See the
-[agent instructions](skills/chrome-devtools/SKILL.md) for the tool sequence.
+and `/usr/local/bin/cua-driver mcp` directly with its harness. The wrapper
+automatically connects to the shared `cua-driver serve` Unix socket so
+concurrent MCP clients share `DesktopLane`, `PidLane`, and isolated per-client
+sessions. See the [agent instructions](skills/chrome-devtools/SKILL.md) for the
+tool sequence.
 
 Try two client sessions. In each, call `new_page` with a different example
 URL, then `list_pages`. Each should see only its own pages. Have the first
-call `release_pages` and confirm the second still has its page. To test
-native access, call `desktop_acquire` from the first client. The other
-client should receive a busy result until `desktop_release`.
+call `release_pages` and confirm the second still has its page. With CuaDriver,
+both clients can observe windows and drive separate `window_id` targets
+(including `delivery_mode: "foreground"`) without calling `desktop_acquire`.
+Use `desktop_acquire` only when exclusive whole-desktop control is needed.
 
 All clients share account state. These tools prevent accidental interference
 between cooperating agents. Never use this setup for untrusted tenants or
